@@ -1,0 +1,60 @@
+name: valide-facture
+description: Valide vos factures électroniques (Factur-X, CII, UBL) contre EN 16931 et les règles françaises.
+author: Logalysm
+
+branding:
+    icon: check-circle
+    color: blue
+
+inputs:
+    paths:
+        description: Dossiers ou fichiers de factures à valider, séparés par des espaces.
+        default: tests/factures
+    baseline:
+        description: Fichier de référence pour la détection de régression ; vide pour s'en passer.
+        default: ''
+    junit:
+        description: Chemin du rapport JUnit, affiché dans le résumé du job ; vide pour s'en passer.
+        default: rapport-junit.xml
+    client-version:
+        description: Version exacte du client logalysm/valide-facture installée par l'action.
+        default: '1.1.0'
+    php-version:
+        description: Version de PHP installée dans le job, 8.3 ou plus récente.
+        default: '8.5'
+
+outputs:
+    exit-code:
+        description: Code de sortie de valide-facture check (0, 1, 2 ou 3) ; vide si la commande n'a pas pu être lancée.
+        value: ${{ steps.check.outputs.exit-code }}
+
+# Chaque entrée lue par le shell passe par une variable : interpolée dans une ligne run, une valeur deviendrait du code.
+runs:
+    using: composite
+    steps:
+        - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+          with:
+              php-version: ${{ inputs.php-version }}
+              tools: composer
+        - id: check
+          shell: bash
+          env:
+              VF_ACTION_PATHS: ${{ inputs.paths }}
+              VF_ACTION_BASELINE: ${{ inputs.baseline }}
+              VF_ACTION_JUNIT: ${{ inputs.junit }}
+              VF_ACTION_CLIENT_VERSION: ${{ inputs.client-version }}
+          run: |
+              composer global config allow-plugins.php-http/discovery true
+              composer global require "logalysm/valide-facture:$VF_ACTION_CLIENT_VERSION" --no-interaction --no-progress
+              commande="$(composer global config bin-dir --absolute)/valide-facture"
+              read -r -d '' -a chemins <<< "$VF_ACTION_PATHS" || true
+              set +e
+              "$commande" check ${VF_ACTION_BASELINE:+--baseline "$VF_ACTION_BASELINE"} ${VF_ACTION_JUNIT:+--junit "$VF_ACTION_JUNIT"} -- "${chemins[@]}"
+              code=$?
+              echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+              exit "$code"
+        - uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
+          if: ${{ !cancelled() && inputs.junit != '' }}
+          with:
+              report_paths: ${{ inputs.junit }}
+              annotate_only: true

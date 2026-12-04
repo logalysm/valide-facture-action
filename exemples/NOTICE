@@ -1,0 +1,9 @@
+Les deux factures de ce dossier sont des œuvres dérivées des exemples de facturation électronique publiés par la
+FNFE-MPE dans https://github.com/fnfempe/France_RFE (commit 97ba0f3d4ef2abed5780e9490d5c3a2be832ab1d), sous licence
+Apache-2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+
+- sup_extended_fr_avoir_381.pdf : dérivé de FNFE_RFE_INVOICE/Z.example/TEST/FX/EXTENDED/UC13_F202600037_EXTENDED_FX.pdf,
+  le code de type de document passé de 380 à 381 (avoir) et la facture d'origine référencée.
+- brk_cii_en_br-03.xml : dérivé de l'exemple UC1 EN 16931 en CII, la date d'émission retirée (règle BR-03).
+
+Ils servent à essayer un workflow ; ce ne sont pas des factures réelles.

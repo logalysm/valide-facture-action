@@ -1,0 +1,80 @@
+# L'action est testée telle qu'un workflow l'appelle, au commit courant (uses: ./). Chaque job laisse l'action
+# échouer (continue-on-error), puis exige son résultat ET son code de sortie : un échec attendu n'est pas un vert par
+# absence d'échec.
+name: tests
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    # Les jobs qui appellent le service ne tournent que dans le dépôt de logalysm, hors pull request venue d'un fork :
+    # GitHub n'y transmet pas le secret, et l'action y sortirait en 3.
+    conforme:
+        if: github.repository_owner == 'logalysm' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - id: action
+              uses: ./
+              continue-on-error: true
+              with:
+                  paths: exemples/sup_extended_fr_avoir_381.pdf
+              env:
+                  VALIDE_FACTURE_API_KEY: ${{ secrets.VALIDE_FACTURE_API_KEY }}
+            - env:
+                  VF_ATTENDU_OUTCOME: success
+                  VF_ATTENDU_CODE: '0'
+                  VF_LU_OUTCOME: ${{ steps.action.outcome }}
+                  VF_LU_CODE: ${{ steps.action.outputs.exit-code }}
+              run: |
+                  echo "attendu : $VF_ATTENDU_OUTCOME, code $VF_ATTENDU_CODE ; lu : $VF_LU_OUTCOME, code « $VF_LU_CODE »"
+                  test "$VF_LU_OUTCOME" = "$VF_ATTENDU_OUTCOME" && test "$VF_LU_CODE" = "$VF_ATTENDU_CODE"
+
+    non-conforme:
+        if: github.repository_owner == 'logalysm' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - id: action
+              uses: ./
+              continue-on-error: true
+              with:
+                  paths: exemples/brk_cii_en_br-03.xml
+              env:
+                  VALIDE_FACTURE_API_KEY: ${{ secrets.VALIDE_FACTURE_API_KEY }}
+            - env:
+                  VF_ATTENDU_OUTCOME: failure
+                  VF_ATTENDU_CODE: '1'
+                  VF_LU_OUTCOME: ${{ steps.action.outcome }}
+                  VF_LU_CODE: ${{ steps.action.outputs.exit-code }}
+              run: |
+                  echo "attendu : $VF_ATTENDU_OUTCOME, code $VF_ATTENDU_CODE ; lu : $VF_LU_OUTCOME, code « $VF_LU_CODE »"
+                  test "$VF_LU_OUTCOME" = "$VF_ATTENDU_OUTCOME" && test "$VF_LU_CODE" = "$VF_ATTENDU_CODE"
+
+    # Sans clé, l'action n'appelle pas le service : ce job tourne partout, forks compris. Il essaie aussi junit vide.
+    sans-cle:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - id: action
+              uses: ./
+              continue-on-error: true
+              with:
+                  paths: exemples
+                  junit: ''
+              env:
+                  VALIDE_FACTURE_API_KEY: ''
+            - env:
+                  VF_ATTENDU_OUTCOME: failure
+                  VF_ATTENDU_CODE: '3'
+                  VF_LU_OUTCOME: ${{ steps.action.outcome }}
+                  VF_LU_CODE: ${{ steps.action.outputs.exit-code }}
+              run: |
+                  echo "attendu : $VF_ATTENDU_OUTCOME, code $VF_ATTENDU_CODE ; lu : $VF_LU_OUTCOME, code « $VF_LU_CODE »"
+                  test "$VF_LU_OUTCOME" = "$VF_ATTENDU_OUTCOME" && test "$VF_LU_CODE" = "$VF_ATTENDU_CODE"
